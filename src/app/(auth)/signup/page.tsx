@@ -1,8 +1,7 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { use, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,25 +15,25 @@ import {
 } from "@/components/ui/card";
 import { MessageSquare, CheckCircle, UsersRound } from "lucide-react";
 
-// `useSearchParams` opts the component out of static prerendering
-// unless wrapped in Suspense — same pattern as /login.
-export default function SignupPage() {
-  return (
-    <Suspense fallback={null}>
-      <SignupPageInner />
-    </Suspense>
-  );
+// Receiving searchParams as a server-side page prop (Next.js 16 pattern)
+// avoids wrapping in <Suspense> just to read the invite token from the URL.
+// The old approach used useSearchParams() inside a Suspense boundary with
+// fallback={null}, which caused the entire form to be excluded from the
+// server-rendered HTML. When accessed via tunnels like ngrok, this led to
+// React event handlers not being attached — clicking "Create account" would
+// trigger a native browser GET form submission instead of our async handler.
+export default function SignupPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ invite?: string }>;
+}) {
+  const resolvedParams = use(searchParams);
+  const inviteToken = resolvedParams?.invite ?? null;
+
+  return <SignupForm inviteToken={inviteToken} />;
 }
 
-function SignupPageInner() {
-  const searchParams = useSearchParams();
-  // When the user lands here from `/join/<token>` we carry the
-  // invite token in the query so it survives the signup → email
-  // verification → redirect round-trip. `emailRedirectTo` below
-  // points back at /join/<token> so the user lands on the redeem
-  // step after verifying instead of being dropped on /dashboard.
-  const inviteToken = searchParams.get("invite");
-
+function SignupForm({ inviteToken }: { inviteToken: string | null }) {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

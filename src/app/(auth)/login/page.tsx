@@ -1,7 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { use, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { createClient } from "@/lib/supabase/client";
@@ -17,25 +16,25 @@ import {
 } from "@/components/ui/card";
 import { MessageSquare, UsersRound } from "lucide-react";
 
-// `useSearchParams` opts the component out of static prerendering
-// unless it sits under a Suspense boundary. We split the form into
-// a child component so the outer page can prerender the chrome
-// (background, card frame) while the form hydrates with the query
-// string on the client.
-export default function LoginPage() {
-  return (
-    <Suspense fallback={null}>
-      <LoginPageInner />
-    </Suspense>
-  );
+// Receiving searchParams as a server-side page prop (Next.js 16 pattern)
+// avoids wrapping in <Suspense> just to read the invite token from the URL.
+// The old approach used useSearchParams() inside a Suspense boundary with
+// fallback={null}, which caused the entire form to be excluded from the
+// server-rendered HTML. When accessed via tunnels like ngrok, this led to
+// React event handlers not being attached — clicking "Sign in" would trigger
+// a native browser GET form submission instead of our async handler.
+export default function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ invite?: string }>;
+}) {
+  const resolvedParams = use(searchParams);
+  const inviteToken = resolvedParams?.invite ?? null;
+
+  return <LoginForm inviteToken={inviteToken} />;
 }
 
-function LoginPageInner() {
-  const searchParams = useSearchParams();
-  // Forwarded from `/join/<token>` when the visitor already has an
-  // account. After a successful sign-in we send them to the join
-  // page to accept rather than to /dashboard.
-  const inviteToken = searchParams.get("invite");
+function LoginForm({ inviteToken }: { inviteToken: string | null }) {
   const t = useTranslations("LoginPage");
 
   const [email, setEmail] = useState("");

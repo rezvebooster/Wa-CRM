@@ -225,7 +225,6 @@ DECLARE
   v_caller_account_id UUID;
   v_caller_role account_role_enum;
   v_target_account_id UUID;
-  v_target_role account_role_enum;
 BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'Unauthorized' USING ERRCODE = '42501';
@@ -250,8 +249,8 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
-  SELECT account_id, account_role
-  INTO v_target_account_id, v_target_role
+  SELECT account_id
+  INTO v_target_account_id
   FROM profiles
   WHERE user_id = p_new_owner_user_id;
 
